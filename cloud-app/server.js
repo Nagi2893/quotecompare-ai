@@ -534,7 +534,7 @@ if (fs.existsSync(distDir)) {
     const slug = req.params.slug;
     const meta = GUIDE_SEO[slug];
     if (!meta) return res.send(indexHtml);
-    const origin = 'https://quotecompare-ai-1059412327540.asia-southeast1.run.app';
+    const origin = 'https://quotecompare-ai.cloud.run';
     const url = `${origin}/guides/${slug}`;
     const html = indexHtml
       .replace(/<title>[^<]*<\/title>/, `<title>${meta.title}</title>`)

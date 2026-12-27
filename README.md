@@ -2,7 +2,7 @@
 
 > *"Transform Multiple Supplier Quotations into One Intelligent Comparison."*
 
-[![Live Demo](https://img.shields.io/badge/Live%20App-Cloud%20Run-2563EB?style=flat-square)](https://quotecompare-ai-1059412327540.asia-southeast1.run.app)
+[![Live Demo](https://img.shields.io/badge/Live%20App-Cloud%20Run-2563EB?style=flat-square)](https://quotecompare-ai.cloud.run)
 [![Backend](https://img.shields.io/badge/Local%20API-FastAPI%20%2B%20OCR-0F172A?style=flat-square)](backend/)
 [![Database](https://img.shields.io/badge/Database-Firestore%20%2F%20Supabase-10B981?style=flat-square)](supabase/schema.sql)
 
@@ -12,11 +12,11 @@ An end-to-end B2B SaaS platform for supplier quotation ingestion, OCR, determini
 
 ## Live Application
 
-- **Web App:** https://quotecompare-ai-1059412327540.asia-southeast1.run.app
+- **Web App:** https://quotecompare-ai.cloud.run
 - **SEO Guides:**
-  - [How to Calculate Landed Cost with GST & ITC in India](https://quotecompare-ai-1059412327540.asia-southeast1.run.app/guides/landed-cost-with-gst-india)
-  - [Supplier Quotation Comparison Excel Template Guide](https://quotecompare-ai-1059412327540.asia-southeast1.run.app/guides/supplier-quotation-comparison-template)
-  - [Manufacturing RFQ Evaluation Checklist](https://quotecompare-ai-1059412327540.asia-southeast1.run.app/guides/manufacturing-rfq-checklist)
+  - [How to Calculate Landed Cost with GST & ITC in India](https://quotecompare-ai.cloud.run/guides/landed-cost-with-gst-india)
+  - [Supplier Quotation Comparison Excel Template Guide](https://quotecompare-ai.cloud.run/guides/supplier-quotation-comparison-template)
+  - [Manufacturing RFQ Evaluation Checklist](https://quotecompare-ai.cloud.run/guides/manufacturing-rfq-checklist)
 
 ---
 

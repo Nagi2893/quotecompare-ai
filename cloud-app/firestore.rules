@@ -1,0 +1,266 @@
+rules_version = '2';
+
+// Assumed Data Model (Least-Privilege Client Rules; server-computed fields written strictly via Admin SDK):
+//   - /comparisons/{comparisonId}:
+//       ownerId (string, immutable, 1..128), name (string, 1..220), rfqNumber (string, 1..100),
+//       projectName (optional string <=160), industryCode (optional string <=80), category (optional string <=120),
+//       requiredQuantity (optional number >0 && <=1e9), unitOfMeasure (optional string <=30),
+//       baseCurrency (string, 3..10), defaultTaxRate (optional number 0..100), taxRecoverable (optional bool),
+//       status (enum), approvalStatus (optional enum), selectedQuotationId (optional string <=128),
+//       decisionComment (optional string <=1000), summary (optional string <=4000, server-computed),
+//       isTestData (optional bool), createdAt (optional ISO string <=40, immutable), updatedAt (optional ISO string <=40).
+//   - /quotations/{quotationId}:
+//       ownerId (string, immutable, 1..128), comparisonId (string, immutable, 1..128, no '/'),
+//       supplierName (string, 1..240), quotationNumber (optional string <=120), quotationDate (optional string <=40),
+//       currency (optional string 3..10), taxIncludedInPrice (optional bool), taxPercentage (optional number 0..100),
+//       freightCharges..discountAmount (optional non-negative numbers), deliveryLeadTimeDays (optional number 0..3650),
+//       creditPeriodDays (optional number 0..730), warrantyMonths (optional number 0..240),
+//       validityDays (optional number 0..730), paymentTerms (optional string <=200),
+//       exclusions (optional string <=1000), verificationStatus (optional enum),
+//       filename (optional string <=260), createdAt (optional string <=40, immutable), updatedAt (optional string <=40).
+//       Note: Server-parsed/computed fields (items, result, score, complianceStatus, deviations, sha256,
+//       isDuplicate, extractedText, extractionConfidence, extractionMethod) are written strictly by the Admin SDK.
+//   - /suppliers/{supplierId}:
+//       ownerId (string, immutable, 1..128), name (string, 2..220), vendorCode (optional string <=80),
+//       industry (optional string <=80), location (optional string <=180), country (optional string <=20),
+//       qualityRating (optional number 0..100), deliveryRating (optional number 0..100),
+//       contactName (optional string <=120), contactEmail (optional valid email <=200),
+//       isTestData (optional bool), createdAt (optional string <=40, immutable).
+//   - /priceHistory/{historyId}:
+//       ownerId (string, immutable, 1..128), supplierName (string, 1..220), itemKey (string, 1..160),
+//       itemDescription (optional string <=260), recordType (optional enum: purchase_order|quotation, immutable),
+//       unitPrice (number >0 && <=1e9), quantity (optional number >0 && <=1e9),
+//       currency (optional string 3..10), recordedDate (string, 8..40, immutable),
+//       sourceRef (optional string <=120, immutable), isTestData (optional bool).
+//   - /contactEnquiries/{enquiryId}: Admin read only; server-write only (via Admin SDK).
+//   - /auditLogs/{logId}: Owner read only; server-write only (immutable).
+//
+// Access Matrix:
+//   - comparisons: get/list/delete -> owner; create -> owner (client fields only); update -> owner (ownerId, createdAt immutable)
+//   - quotations: get/list/delete -> owner; create/update -> blocked on server-computed fields; owner may update editable commercial fields only
+//   - suppliers: get/list/create/update/delete -> owner (ownerId, createdAt immutable)
+//   - priceHistory: get/list/create/update/delete -> owner (ownerId, recordedDate, recordType, sourceRef immutable)
+//   - contactEnquiries: get/list -> single verified admin email; create/update/delete -> denied (server only)
+//   - auditLogs: get/list -> owner; create/update/delete -> denied (server only)
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isAuthenticated()
+        && request.auth.token.email == 'nagi6561030@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+
+    function isOwnerDoc(data) {
+      return isAuthenticated() && data.get('ownerId', '') == request.auth.uid;
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isBoundedString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isOptString(data, key, maxLen) {
+      return !(key in data) || data[key] == null || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isOptNumber(data, key, minVal, maxVal) {
+      return !(key in data) || data[key] == null || (data[key] is number && data[key] >= minVal && data[key] <= maxVal);
+    }
+
+    function isOptBool(data, key) {
+      return !(key in data) || data[key] is bool;
+    }
+
+    function isValidId(val) {
+      return isBoundedString(val, 1, 128) && !val.matches(".*[/].*");
+    }
+
+    function isValidEmail(email) {
+      return email is string
+        && email.size() <= 200
+        && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+[.][a-zA-Z]{2,}$");
+    }
+
+    function isValidComparisonWrite(data) {
+      return hasRequiredFields(['ownerId', 'name', 'rfqNumber', 'baseCurrency', 'status'])
+        && hasOnlyAllowedFields([
+          'ownerId', 'name', 'projectName', 'rfqNumber', 'industryCode', 'category',
+          'requiredQuantity', 'unitOfMeasure', 'baseCurrency', 'defaultTaxRate',
+          'taxRecoverable', 'status', 'approvalStatus', 'selectedQuotationId',
+          'decisionComment', 'isTestData', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && isBoundedString(data.name, 1, 220)
+        && isBoundedString(data.rfqNumber, 1, 100)
+        && isBoundedString(data.baseCurrency, 3, 10)
+        && data.status in ['draft', 'verification_required', 'ready', 'pending_approval', 'approved', 'rejected']
+        && (!('approvalStatus' in data) || data.approvalStatus in ['not_submitted', 'pending', 'approved', 'rejected', 'returned'])
+        && isOptString(data, 'projectName', 160)
+        && isOptString(data, 'industryCode', 80)
+        && isOptString(data, 'category', 120)
+        && isOptString(data, 'unitOfMeasure', 30)
+        && isOptString(data, 'selectedQuotationId', 128)
+        && isOptString(data, 'decisionComment', 1000)
+        && isOptString(data, 'createdAt', 40)
+        && isOptString(data, 'updatedAt', 40)
+        && isOptNumber(data, 'requiredQuantity', 0.001, 1000000000)
+        && isOptNumber(data, 'defaultTaxRate', 0, 100)
+        && isOptBool(data, 'taxRecoverable')
+        && isOptBool(data, 'isTestData');
+    }
+
+    function isValidQuotationWrite(data) {
+      return hasRequiredFields(['ownerId', 'comparisonId', 'supplierName'])
+        && hasOnlyAllowedFields([
+          'ownerId', 'comparisonId', 'supplierName', 'quotationNumber', 'quotationDate',
+          'validityDays', 'currency', 'taxPercentage', 'taxIncludedInPrice',
+          'freightCharges', 'packagingCharges', 'insuranceCharges', 'customsDuties',
+          'otherCharges', 'discountAmount', 'deliveryLeadTimeDays', 'paymentTerms',
+          'creditPeriodDays', 'warrantyMonths', 'moq', 'exclusions',
+          'verificationStatus', 'filename', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && isValidId(data.comparisonId)
+        && isBoundedString(data.supplierName, 1, 240)
+        && isOptString(data, 'quotationNumber', 120)
+        && isOptString(data, 'quotationDate', 40)
+        && isOptString(data, 'currency', 10)
+        && isOptString(data, 'paymentTerms', 200)
+        && isOptString(data, 'exclusions', 1000)
+        && isOptString(data, 'filename', 260)
+        && isOptString(data, 'createdAt', 40)
+        && isOptString(data, 'updatedAt', 40)
+        && (!('verificationStatus' in data) || data.verificationStatus in ['pending', 'verified', 'flagged'])
+        && isOptBool(data, 'taxIncludedInPrice')
+        && isOptNumber(data, 'validityDays', 0, 730)
+        && isOptNumber(data, 'taxPercentage', 0, 100)
+        && isOptNumber(data, 'freightCharges', 0, 1000000000)
+        && isOptNumber(data, 'packagingCharges', 0, 1000000000)
+        && isOptNumber(data, 'insuranceCharges', 0, 1000000000)
+        && isOptNumber(data, 'customsDuties', 0, 1000000000)
+        && isOptNumber(data, 'otherCharges', 0, 1000000000)
+        && isOptNumber(data, 'discountAmount', 0, 1000000000)
+        && isOptNumber(data, 'deliveryLeadTimeDays', 0, 3650)
+        && isOptNumber(data, 'creditPeriodDays', 0, 730)
+        && isOptNumber(data, 'warrantyMonths', 0, 240)
+        && isOptNumber(data, 'moq', 0, 1000000000);
+    }
+
+    function isValidSupplier(data) {
+      return hasRequiredFields(['ownerId', 'name'])
+        && hasOnlyAllowedFields([
+          'ownerId', 'name', 'vendorCode', 'industry', 'location', 'country',
+          'qualityRating', 'deliveryRating', 'contactName', 'contactEmail',
+          'isTestData', 'createdAt'
+        ])
+        && isValidId(data.ownerId)
+        && isBoundedString(data.name, 2, 220)
+        && isOptString(data, 'vendorCode', 80)
+        && isOptString(data, 'industry', 80)
+        && isOptString(data, 'location', 180)
+        && isOptString(data, 'country', 20)
+        && isOptString(data, 'contactName', 120)
+        && isOptString(data, 'createdAt', 40)
+        && (!('contactEmail' in data) || data.contactEmail == null || data.contactEmail == '' || isValidEmail(data.contactEmail))
+        && isOptNumber(data, 'qualityRating', 0, 100)
+        && isOptNumber(data, 'deliveryRating', 0, 100)
+        && isOptBool(data, 'isTestData');
+    }
+
+    function isValidHistory(data) {
+      return hasRequiredFields(['ownerId', 'supplierName', 'itemKey', 'unitPrice', 'recordedDate'])
+        && hasOnlyAllowedFields([
+          'ownerId', 'supplierName', 'itemKey', 'itemDescription', 'recordType',
+          'unitPrice', 'quantity', 'currency', 'recordedDate', 'sourceRef', 'isTestData'
+        ])
+        && isValidId(data.ownerId)
+        && isBoundedString(data.supplierName, 1, 220)
+        && isBoundedString(data.itemKey, 1, 160)
+        && isOptString(data, 'itemDescription', 260)
+        && (!('recordType' in data) || data.recordType in ['purchase_order', 'quotation'])
+        && data.unitPrice is number && data.unitPrice > 0 && data.unitPrice <= 1000000000
+        && isOptNumber(data, 'quantity', 0.001, 1000000000)
+        && isOptString(data, 'currency', 10)
+        && isBoundedString(data.recordedDate, 8, 40)
+        && data.recordedDate.matches("^\\d{4}-\\d{2}-\\d{2}.*$")
+        && isOptString(data, 'sourceRef', 120)
+        && isOptBool(data, 'isTestData');
+    }
+
+    match /comparisons/{comparisonId} {
+      allow get, list: if isOwnerDoc(resource.data);
+      allow create: if isAuthenticated()
+        && request.resource.data.ownerId == request.auth.uid
+        && isValidComparisonWrite(request.resource.data);
+      allow update: if isOwnerDoc(resource.data)
+        && areImmutableFieldsUnchanged(['ownerId', 'createdAt'])
+        && isValidComparisonWrite(request.resource.data);
+      allow delete: if isOwnerDoc(resource.data);
+    }
+
+    match /quotations/{quotationId} {
+      allow get, list: if isOwnerDoc(resource.data);
+      allow create: if isAuthenticated()
+        && isValidQuotationWrite(request.resource.data)
+        && request.resource.data.ownerId == request.auth.uid
+        && exists(/databases/$(database)/documents/comparisons/$(request.resource.data.comparisonId))
+        && get(/databases/$(database)/documents/comparisons/$(request.resource.data.comparisonId)).data.get('ownerId', '') == request.auth.uid;
+      allow update: if isOwnerDoc(resource.data)
+        && areImmutableFieldsUnchanged(['ownerId', 'comparisonId', 'createdAt'])
+        && isValidQuotationWrite(request.resource.data);
+      allow delete: if isOwnerDoc(resource.data);
+    }
+
+    match /suppliers/{supplierId} {
+      allow get, list: if isOwnerDoc(resource.data);
+      allow create: if isAuthenticated()
+        && request.resource.data.ownerId == request.auth.uid
+        && isValidSupplier(request.resource.data);
+      allow update: if isOwnerDoc(resource.data)
+        && areImmutableFieldsUnchanged(['ownerId', 'createdAt'])
+        && isValidSupplier(request.resource.data);
+      allow delete: if isOwnerDoc(resource.data);
+    }
+
+    match /priceHistory/{historyId} {
+      allow get, list: if isOwnerDoc(resource.data);
+      allow create: if isAuthenticated()
+        && request.resource.data.ownerId == request.auth.uid
+        && isValidHistory(request.resource.data);
+      allow update: if isOwnerDoc(resource.data)
+        && areImmutableFieldsUnchanged(['ownerId', 'recordedDate', 'recordType', 'sourceRef', 'isTestData'])
+        && isValidHistory(request.resource.data);
+      allow delete: if isOwnerDoc(resource.data);
+    }
+
+    match /contactEnquiries/{enquiryId} {
+      allow get, list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    match /auditLogs/{logId} {
+      allow get, list: if isOwnerDoc(resource.data);
+      allow create, update, delete: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

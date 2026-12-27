@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Allow: /guides/
+Disallow: /app/
+Disallow: /api/
+
+Sitemap: https://quotecompare-ai-1059412327540.asia-southeast1.run.app/sitemap.xml

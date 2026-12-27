@@ -1,0 +1,41 @@
+# Environment & Secrets (NEVER commit)
+.env
+.env.*
+!.env.example
+**/.jwt_secret
+*.pem
+*.key
+
+# Databases & Local Storage
+backend/data/
+backend/storage/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+
+# Dependencies & Build Artifacts
+node_modules/
+**/node_modules/
+dist/
+**/dist/
+build/
+**/build/
+*.tsbuildinfo
+bun.lock
+
+# Python Caches & Tests
+__pycache__/
+**/__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+**/.pytest_cache/
+.venv/
+venv/
+
+# OS & Logs
+.DS_Store
+*.log
+npm-debug.log*

@@ -1,0 +1,19 @@
+{
+  "name": "QuoteCompare AI",
+  "short_name": "QuoteCompare",
+  "description": "Transform multiple supplier quotations into one intelligent landed-cost comparison with GST ITC, technical deviation alerts, and live-formula Excel & PDF reports.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F8FAFC",
+  "theme_color": "#0F172A",
+  "lang": "en-IN",
+  "categories": ["business", "productivity", "finance"],
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

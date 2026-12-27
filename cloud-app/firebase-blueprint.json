@@ -1,0 +1,130 @@
+{
+  "entities": {
+    "Comparison": {
+      "title": "Quotation Comparison",
+      "description": "An RFQ comparison workspace containing supplier bids, tax rules, evaluation weights, and ranking summary.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "description": "Firebase Auth UID of the owning user", "maxLength": 128 },
+        "name": { "type": "string", "description": "Comparison title", "maxLength": 220 },
+        "projectName": { "type": "string", "description": "Optional project name", "maxLength": 160 },
+        "rfqNumber": { "type": "string", "description": "RFQ reference number", "maxLength": 100 },
+        "industryCode": { "type": "string", "description": "Industry template code", "maxLength": 80 },
+        "category": { "type": "string", "description": "Material or product category", "maxLength": 120 },
+        "requiredQuantity": { "type": "number", "description": "Required quantity" },
+        "unitOfMeasure": { "type": "string", "description": "Unit of measure", "maxLength": 30 },
+        "baseCurrency": { "type": "string", "description": "ISO currency code", "maxLength": 10 },
+        "defaultTaxRate": { "type": "number", "description": "Default tax percentage" },
+        "taxRecoverable": { "type": "boolean", "description": "Whether tax/GST ITC is recoverable" },
+        "status": { "type": "string", "description": "Workflow status", "maxLength": 40 },
+        "summary": { "type": "string", "description": "Comparison intelligence summary", "maxLength": 4000 },
+        "weights": { "type": "object", "description": "Weighted scoring configuration" },
+        "requiredSpecs": { "type": "object", "description": "Required technical specification baseline" },
+        "lowestLandedCost": { "type": "number", "description": "Computed lowest landed cost" },
+        "highestLandedCost": { "type": "number", "description": "Computed highest landed cost" },
+        "potentialSavings": { "type": "number", "description": "Computed cost spread vs highest bid" },
+        "hasUnverifiedCriticalFields": { "type": "boolean", "description": "Whether any quotation awaits verification" },
+        "approvalStatus": { "type": "string", "description": "Approval workflow status", "maxLength": 40 },
+        "selectedQuotationId": { "type": "string", "description": "Awarded/recommended quotation ID", "maxLength": 128 },
+        "decisionComment": { "type": "string", "description": "Approval justification or comment", "maxLength": 1000 },
+        "isTestData": { "type": "boolean", "description": "Whether seeded sample test data" },
+        "createdAt": { "type": "string", "description": "ISO timestamp", "maxLength": 40 },
+        "updatedAt": { "type": "string", "description": "ISO timestamp", "maxLength": 40 }
+      },
+      "required": ["ownerId", "name", "rfqNumber", "baseCurrency", "status"]
+    },
+    "Quotation": {
+      "title": "Supplier Quotation",
+      "description": "Parsed and normalized supplier quotation linked to a comparison.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "comparisonId": { "type": "string", "maxLength": 128 },
+        "supplierName": { "type": "string", "maxLength": 240 },
+        "quotationNumber": { "type": "string", "maxLength": 120 },
+        "quotationDate": { "type": "string", "maxLength": 40 },
+        "currency": { "type": "string", "maxLength": 10 },
+        "taxIncludedInPrice": { "type": "boolean" },
+        "taxPercentage": { "type": "number" },
+        "verificationStatus": { "type": "string", "maxLength": 30 },
+        "isDuplicate": { "type": "boolean" },
+        "filename": { "type": "string", "maxLength": 260 },
+        "sha256": { "type": "string", "maxLength": 80 },
+        "createdAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["ownerId", "comparisonId", "supplierName"]
+    },
+    "Supplier": {
+      "title": "Supplier",
+      "description": "Vendor directory record with quality and delivery ratings.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 220 },
+        "vendorCode": { "type": "string", "maxLength": 80 },
+        "industry": { "type": "string", "maxLength": 80 },
+        "location": { "type": "string", "maxLength": 180 },
+        "qualityRating": { "type": "number" },
+        "deliveryRating": { "type": "number" },
+        "contactName": { "type": "string", "maxLength": 120 },
+        "contactEmail": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["ownerId", "name"]
+    },
+    "PriceHistory": {
+      "title": "Historical Price Record",
+      "description": "Actual past purchase order or quotation unit price entry.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "supplierName": { "type": "string", "maxLength": 220 },
+        "itemKey": { "type": "string", "maxLength": 160 },
+        "itemDescription": { "type": "string", "maxLength": 260 },
+        "recordType": { "type": "string", "maxLength": 40 },
+        "unitPrice": { "type": "number" },
+        "quantity": { "type": "number" },
+        "currency": { "type": "string", "maxLength": 10 },
+        "recordedDate": { "type": "string", "maxLength": 40 },
+        "sourceRef": { "type": "string", "maxLength": 120 }
+      },
+      "required": ["ownerId", "supplierName", "itemKey", "unitPrice", "recordedDate"]
+    },
+    "ContactEnquiry": {
+      "title": "Contact Enquiry",
+      "description": "Public product demo enquiry submitted from the marketing page.",
+      "type": "object",
+      "properties": {
+        "fullName": { "type": "string", "maxLength": 150 },
+        "email": { "type": "string", "maxLength": 200 },
+        "company": { "type": "string", "maxLength": 160 },
+        "industry": { "type": "string", "maxLength": 100 },
+        "message": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["fullName", "email"]
+    },
+    "AuditLog": {
+      "title": "Audit Log",
+      "description": "Server-only immutable audit trail for uploads, edits, approvals, and reports.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "actorEmail": { "type": "string", "maxLength": 200 },
+        "action": { "type": "string", "maxLength": 120 },
+        "entityType": { "type": "string", "maxLength": 80 },
+        "entityId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["ownerId", "action", "entityType"]
+    }
+  },
+  "firestore": {
+    "/comparisons/{comparisonId}": { "schema": "Comparison", "description": "Owner-scoped RFQ comparisons" },
+    "/quotations/{quotationId}": { "schema": "Quotation", "description": "Owner-scoped supplier quotations" },
+    "/suppliers/{supplierId}": { "schema": "Supplier", "description": "Owner-scoped supplier directory" },
+    "/priceHistory/{historyId}": { "schema": "PriceHistory", "description": "Owner-scoped historical pricing" },
+    "/contactEnquiries/{enquiryId}": { "schema": "ContactEnquiry", "description": "Server-managed contact enquiries" },
+    "/auditLogs/{logId}": { "schema": "AuditLog", "description": "Server-only immutable audit logs" }
+  }
+}

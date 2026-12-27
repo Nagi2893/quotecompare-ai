@@ -1,0 +1,6 @@
+{
+  "projects": {
+    "default": "steadfast-silicon-85v9p",
+    "production": "steadfast-silicon-85v9p"
+  }
+}
